@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinTrack - Your Financial Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* CSS Variables for Light/Dark Mode */
+        :root {
+            --bg-color-light: #f4f7f9;
+            --card-bg-light: #ffffff;
+            --text-color-light: #1f2937;
+            --secondary-text-light: #6b7280;
+            --accent-color-light: #007bff;
+            --gradient-start-light: #e0e8f0;
+            --gradient-end-light: #f4f7f9;
+            --shadow-light: 0 4px 20px rgba(0, 0, 0, 0.08);
+
+            --bg-color-dark: #111827;
+            --card-bg-dark: rgba(31, 41, 55, 0.7);
+            --text-color-dark: #f9fafb;
+            --secondary-text-dark: #9ca3af;
+            --accent-color-dark: #818cf8;
+            --gradient-start-dark: #1f2937;
+            --gradient-end-dark: #111827;
+            --shadow-dark: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            transition: background-color 0.5s ease;
+            color: var(--text-color);
+            background-color: var(--bg-color);
+        }
+
+        /* Initial theme setup */
+        body.light-theme {
+            --bg-color: var(--bg-color-light);
+            --card-bg: var(--card-bg-light);
+            --text-color: var(--text-color-light);
+            --secondary-text: var(--secondary-text-light);
+            --accent-color: var(--accent-color-light);
+            --gradient-start: var(--gradient-start-light);
+            --gradient-end: var(--gradient-end-light);
+            --shadow: var(--shadow-light);
+        }
+
+        body.dark-theme {
+            --bg-color: var(--bg-color-dark);
+            --card-bg: var(--card-bg-dark);
+            --text-color: var(--text-color-dark);
+            --secondary-text: var(--secondary-text-dark);
+            --accent-color: var(--accent-color-dark);
+            --gradient-start: var(--gradient-start-dark);
+            --gradient-end: var(--gradient-end-dark);
+            --shadow: var(--shadow-dark);
+        }
+        
+        /* Glassmorphism Effect */
+        .glass-card {
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: var(--card-bg);
+            box-shadow: var(--shadow);
+            transition: all 0.3s ease;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 2rem;
+            padding: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            color: var(--text-color);
+        }
+
+        .header .controls {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .theme-toggle {
+            cursor: pointer;
+            width: 50px;
+            height: 25px;
+            background-color: var(--secondary-text);
+            border-radius: 25px;
+            position: relative;
+            transition: background-color 0.3s ease;
+        }
+        .theme-toggle::before {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 19px;
+            height: 19px;
+            background-color: var(--card-bg);
+            border-radius: 50%;
+            transition: transform 0.3s ease;
+        }
+        body.dark-theme .theme-toggle::before {
+            transform: translateX(25px);
+        }
+
+        .profile-icon {
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: var(--accent-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: 700;
+            color: var(--text-color-dark);
+            border: 2px solid var(--text-color);
+        }
+
+        .card {
+            padding: 1.5rem;
+        }
+
+        /* Specific Card Styles */
+        .balance-card {
+            grid-column: span 2;
+            background: linear-gradient(135deg, #a7a7a7, #c7c7c7);
+            color: #1f2937;
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+        }
+        .balance-card h2 {
+            margin-bottom: 0.5rem;
+        }
+        .balance-card .balance-amount {
+            font-size: 3rem;
+            font-weight: 700;
+        }
+
+        .chart-card {
+            grid-column: span 2;
+        }
+
+        .transaction-card {
+            grid-column: span 2;
+        }
+        .transaction-list {
+            margin-top: 1rem;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .transaction-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .transaction-item:last-child {
+            border-bottom: none;
+        }
+        .transaction-item .details {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        .transaction-item .details .icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .transaction-item .details .text h4 {
+            margin: 0;
+            font-size: 1rem;
+        }
+        .transaction-item .details .text p {
+            margin: 0;
+            font-size: 0.8rem;
+            color: var(--secondary-text);
+        }
+        .transaction-amount {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+        .transaction-amount.income {
+            color: #28a745;
+        }
+        .transaction-amount.expense {
+            color: #dc3545;
+        }
+
+        .budget-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .budget-progress-bar {
+            background-color: var(--secondary-text);
+            border-radius: 10px;
+            height: 12px;
+            margin-top: 0.5rem;
+            overflow: hidden;
+        }
+        .budget-progress {
+            height: 100%;
+            background-color: #ff9800; /* Amber for progress */
+            width: 0%;
+            border-radius: 10px;
+            transition: width 0.5s ease-in-out;
+        }
+        .budget-info {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 0.5rem;
+        }
+        .budget-info p {
+            font-size: 0.8rem;
+        }
+
+        .cta-section {
+            grid-column: span 2;
+        }
+
+        .client-trust {
+            grid-column: span 2;
+            text-align: center;
+        }
+
+        .security-section {
+            grid-column: span 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        .security-badges {
+            display: flex;
+            gap: 2rem;
+            margin-top: 1rem;
+        }
+
+        .group-goals {
+            grid-column: span 2;
+        }
+
+        .mobile-mockup {
+            grid-column: span 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem 0;
+        }
+        .phone-frame {
+            width: 280px;
+            height: 580px;
+            background-color: #000;
+            border-radius: 36px;
+            padding: 8px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+            position: relative;
+        }
+        .phone-screen {
+            width: 100%;
+            height: 100%;
+            background-color: #f7f9fc;
+            border-radius: 28px;
+            overflow: hidden;
+            position: relative;
+        }
+        .screen-content {
+            padding: 1.5rem;
+            color: var(--text-color-light);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        .screen-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+        .screen-balance h3 {
+            font-size: 1rem;
+            color: #6b7280;
+        }
+        .screen-balance p {
+            font-size: 2rem;
+            font-weight: 700;
+            margin: 0;
+        }
+        
+        .notification-card {
+            position: fixed;
+            top: 20px;
+            right: -400px;
+            width: 350px;
+            padding: 1rem;
+            background-color: #28a745;
+            color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            transition: right 0.5s ease-in-out;
+            z-index: 1100;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        .notification-card.show {
+            right: 20px;
+        }
+
+        /* Popups */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1200;
+        }
+        .modal-overlay.active {
+            display: flex;
+        }
+        .modal-content {
+            background-color: var(--card-bg);
+            padding: 2rem;
+            border-radius: 16px;
+            max-width: 400px;
+            text-align: center;
+            position: relative;
+        }
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-size: 2rem;
+            cursor: pointer;
+            color: var(--secondary-text);
+        }
+        .pin-input {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+        .pin-input input {
+            width: 40px;
+            height: 40px;
+            text-align: center;
+            font-size: 1.5rem;
+            border: 1px solid var(--secondary-text);
+            background: transparent;
+            border-radius: 8px;
+            color: var(--text-color);
+        }
+        .pin-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            max-width: 200px;
+            margin: 1.5rem auto 0;
+        }
+        .pin-pad button {
+            padding: 1rem;
+            font-size: 1.2rem;
+            border-radius: 50%;
+            border: 1px solid var(--secondary-text);
+            background-color: transparent;
+            color: var(--text-color);
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .pin-pad button:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        /* UI Actions */
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            border: none;
+        }
+        .btn-primary {
+            background: linear-gradient(45deg, var(--accent-color), #28a745);
+            color: white;
+        }
+        .btn-secondary {
+            background-color: var(--secondary-text);
+            color: white;
+        }
+
+        /* Animations */
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0, 123, 255, 0.4); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(0, 123, 255, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0, 123, 255, 0); }
+        }
+        .cta-btn {
+            animation: pulse 2s infinite;
+        }
+        .chat-btn {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            width: 60px;
+            height: 60px;
+            background-color: var(--accent-color);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 1.5rem;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+            z-index: 1001;
+            animation: pulse 2s infinite;
+        }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            .balance-card, .chart-card, .transaction-card, .client-trust, .security-section, .group-goals, .mobile-mockup {
+                grid-column: span 1;
+            }
+            .header h1 {
+                font-size: 1.2rem;
+            }
+        }
+    </style>
+</head>
+<body class="dark-theme">
+
+    <!-- Header -->
+    <header class="header">
+        <h1>FinTrack</h1>
+        <div class="controls">
+            <div id="theme-toggle" class="theme-toggle"></div>
+            <div id="profile-icon" class="profile-icon" onclick="openSettingsModal()">JD</div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard -->
+    <main class="dashboard">
+
+        <!-- Balance Card -->
+        <div class="card glass-card balance-card">
+            <h2>Current Balance</h2>
+            <p id="total-balance" class="balance-amount">$0.00</p>
+        </div>
+
+        <!-- Budget Card -->
+        <div class="card glass-card budget-card">
+            <h2>Monthly Budget</h2>
+            <p id="budget-info-text"></p>
+            <div class="budget-progress-bar">
+                <div id="budget-progress" class="budget-progress"></div>
+            </div>
+            <div class="budget-info">
+                <p id="spent-amount"></p>
+                <p id="limit-amount"></p>
+            </div>
+        </div>
+        
+        <!-- Charts Card -->
+        <div class="card glass-card chart-card">
+            <h2>Spending Analysis</h2>
+            <canvas id="spending-chart"></canvas>
+        </div>
+
+        <!-- Transactions Card -->
+        <div class="card glass-card transaction-card">
+            <h2>Recent Transactions</h2>
+            <div id="transaction-list" class="transaction-list">
+                <!-- Transactions will be inserted here by JavaScript -->
+            </div>
+            <button class="btn btn-primary" style="margin-top: 1rem;" onclick="generateTransaction()">Add Random Transaction</button>
+        </div>
+
+        <!-- CTA Section -->
+        <div class="card glass-card cta-section">
+            <h2>Ready to get started?</h2>
+            <p style="color: var(--secondary-text);">Join thousands of users managing their finances with ease.</p>
+            <button class="btn btn-primary cta-btn" style="margin-top: 1rem;">Start Your Journey</button>
+        </div>
+
+        <!-- Mobile Mockup -->
+        <div class="mobile-mockup">
+            <div class="phone-frame">
+                <div class="phone-screen">
+                    <div class="screen-content">
+                        <div class="screen-header">
+                            <div class="screen-balance">
+                                <h3>Total Balance</h3>
+                                <p id="mobile-balance">$0.00</p>
+                            </div>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: black;"><path d="M6 8a6 6 0 0 1 12 0c0 7-3 9-3 9H9s-3-2-3-9"/><path d="M10.36 18.36a3 3 0 1 0 3.28 0"/></svg>
+                        </div>
+                        <h3 style="color: black;">Recent Activity</h3>
+                        <div id="mobile-transaction-list" style="color: black;">
+                            <!-- Mobile transactions will be inserted here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Client Trust Section -->
+        <div class="card glass-card client-trust">
+            <h2>Trusted by Leading Businesses</h2>
+            <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 2rem; margin-top: 1rem;">
+                <img src="https://placehold.co/120x60/a7a7a7/ffffff?text=Client_A" alt="Client Logo A" style="opacity: 0.6;">
+                <img src="https://placehold.co/120x60/a7a7a7/ffffff?text=Client_B" alt="Client Logo B" style="opacity: 0.6;">
+                <img src="https://placehold.co/120x60/a7a7a7/ffffff?text=Client_C" alt="Client Logo C" style="opacity: 0.6;">
+            </div>
+        </div>
+
+        <!-- Security Section -->
+        <div class="card glass-card security-section">
+            <h2>Your Security is Our Priority</h2>
+            <div class="security-badges">
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #28a745;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                    <p style="margin-top: 0.5rem;">255-bit Encryption</p>
+                </div>
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #007bff;"><rect width="18" height="12" x="3" y="10" rx="2"/><path d="M7 10v2a5 5 0 0 0 10 0v-2"/></svg>
+                    <p style="margin-top: 0.5rem;">Secure Authentication</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Group Goals -->
+        <div class="card glass-card group-goals">
+            <h2>Group Goals</h2>
+            <p style="color: var(--secondary-text);">Save and invest together with friends to achieve shared financial goals. A social way to manage your money!</p>
+            <button class="btn btn-secondary" style="margin-top: 1rem;">Start a Group Goal</button>
+        </div>
+
+    </main>
+    
+    <!-- CTA Pop-up -->
+    <div id="cta-modal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('cta-modal')">&times;</span>
+            <h2>Ready to take control of your finances?</h2>
+            <p>Sign up now to get instant insights, smart budgets, and a clear path to financial freedom.</p>
+            <button class="btn btn-primary" onclick="closeModal('cta-modal')">Get Started</button>
+        </div>
+    </div>
+    
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('settings-modal')">&times;</span>
+            <h2>Settings</h2>
+            <hr style="margin: 1rem 0; border-color: var(--secondary-text);">
+            <h3>Privacy & Authentication</h3>
+            <p style="font-size: 0.8rem; color: #dc3545;">Disclaimer: Face ID and Fingerprint are mockups. Full functionality requires a secure backend.</p>
+            <div style="display: flex; flex-direction: column; gap: 1rem; margin-top: 1rem;">
+                <button class="btn btn-secondary" onclick="simulateFingerprint()">Enable Fingerprint</button>
+                <button class="btn btn-secondary" onclick="simulateFaceID()">Enable Face ID</button>
+                <button class="btn btn-primary" onclick="openPinModal()">Set PIN</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PIN Modal -->
+    <div id="pin-modal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('pin-modal')">&times;</span>
+            <h2>Enter Your PIN</h2>
+            <div class="pin-input">
+                <input type="password" maxlength="1" id="pin-digit-1">
+                <input type="password" maxlength="1" id="pin-digit-2">
+                <input type="password" maxlength="1" id="pin-digit-3">
+                <input type="password" maxlength="1" id="pin-digit-4">
+            </div>
+            <div id="pin-pad" class="pin-pad">
+                <button onclick="addPinDigit(1)">1</button>
+                <button onclick="addPinDigit(2)">2</button>
+                <button onclick="addPinDigit(3)">3</button>
+                <button onclick="addPinDigit(4)">4</button>
+                <button onclick="addPinDigit(5)">5</button>
+                <button onclick="addPinDigit(6)">6</button>
+                <button onclick="addPinDigit(7)">7</button>
+                <button onclick="addPinDigit(8)">8</button>
+                <button onclick="addPinDigit(9)">9</button>
+                <button onclick="clearPin()">Clear</button>
+                <button onclick="addPinDigit(0)">0</button>
+                <button onclick="checkPin()">Enter</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Container -->
+    <div id="notification-container" class="notification-card">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7.5"/><path d="M22 10.5h-4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h4V10.5z"/></svg>
+        <div>
+            <strong id="notification-title"></strong>
+            <p id="notification-text" style="margin: 0;"></p>
+        </div>
+    </div>
+
+    <!-- Floating Chat Button -->
+    <div id="chat-btn" class="chat-btn">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9.3 9.3 0 0 1 4 16H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-3.3c-.5 0-.9.2-1.2.6L13 21c-.4.4-.9.6-1.5.6H8.9a2 2 0 0 1-1.1-.3Z"/><path d="m10 10-2 2 2 2"/><path d="m14 14 2-2-2-2"/></svg>
+    </div>
+
+    <script>
+        const localStorageKey = 'fintrackData';
+        const spendingChartCtx = document.getElementById('spending-chart').getContext('2d');
+        let spendingChart;
+        const correctPin = '2021';
+        let currentPinAttempt = '';
+
+        // --- PWA Simulation Note ---
+        // A real Progressive Web App (PWA) requires a separate service worker file to cache data for offline use.
+        // For this single-file demo, we simulate the "offline first" experience by simply using local storage
+        // to persist data between page reloads, as requested.
+
+        // --- Data Generation & Local Storage Management ---
+        const initialData = {
+            transactions: [],
+            budget: 1500,
+            balance: 0,
+            settings: {
+                darkMode: true,
+                pinEnabled: false,
+                fingerprintEnabled: false,
+                faceIdEnabled: false,
+            }
+        };
+
+        function generateRandomTransaction() {
+            const categories = ['Groceries', 'Utilities', 'Transport', 'Entertainment', 'Shopping'];
+            const amounts = [12.50, 45.00, 78.99, 150.00, 25.75, 5.00, 200.00, 30.10];
+            const type = Math.random() < 0.8 ? 'expense' : 'income'; // 80% chance of expense
+            const amount = amounts[Math.floor(Math.random() * amounts.length)];
+            const category = categories[Math.floor(Math.random() * categories.length)];
+            
+            return {
+                id: Date.now(),
+                date: new Date().toISOString().split('T')[0],
+                description: `${type === 'expense' ? 'Spent on' : 'Received from'} ${category}`,
+                category: category,
+                amount: type === 'expense' ? -amount : amount,
+                type: type
+            };
+        }
+
+        function loadData() {
+            const storedData = localStorage.getItem(localStorageKey);
+            return storedData ? JSON.parse(storedData) : initialData;
+        }
+
+        function saveData(data) {
+            localStorage.setItem(localStorageKey, JSON.stringify(data));
+        }
+
+        function calculateBalance(transactions) {
+            return transactions.reduce((acc, t) => acc + t.amount, 0).toFixed(2);
+        }
+
+        function calculateSpendingByCategory(transactions) {
+            const expenses = transactions.filter(t => t.type === 'expense');
+            const spending = {};
+            expenses.forEach(t => {
+                spending[t.category] = (spending[t.category] || 0) + Math.abs(t.amount);
+            });
+            return spending;
+        }
+
+        function renderDashboard() {
+            const data = loadData();
+            const totalBalance = calculateBalance(data.transactions);
+            const totalSpent = Math.abs(data.transactions.filter(t => t.type === 'expense').reduce((acc, t) => acc + t.amount, 0));
+            const budgetLimit = data.budget;
+            
+            document.getElementById('total-balance').textContent = `$${totalBalance}`;
+            document.getElementById('mobile-balance').textContent = `$${totalBalance}`;
+            document.getElementById('spent-amount').textContent = `$${totalSpent.toFixed(2)} spent`;
+            document.getElementById('limit-amount').textContent = `$${budgetLimit.toFixed(2)} limit`;
+            
+            const progress = (totalSpent / budgetLimit) * 100;
+            const progressBar = document.getElementById('budget-progress');
+            progressBar.style.width = `${Math.min(progress, 100)}%`;
+            
+            document.getElementById('budget-info-text').textContent = progress >= 100 ? 'Budget Exceeded!' : 'You are on track.';
+            if (progress >= 100) {
+                progressBar.style.backgroundColor = '#dc3545'; // Red
+            } else {
+                progressBar.style.backgroundColor = '#ff9800'; // Amber
+            }
+
+            // Low balance alert (simulated with modal)
+            if (totalBalance < 100) {
+                 showNotification('Low Balance Alert', `Your balance is below $100. Current balance: $${totalBalance}`);
+            }
+
+            renderTransactions(data.transactions);
+            renderCharts(data.transactions);
+            saveData(data); // Save the updated balance
+        }
+
+        function renderTransactions(transactions) {
+            const listContainer = document.getElementById('transaction-list');
+            const mobileListContainer = document.getElementById('mobile-transaction-list');
+            listContainer.innerHTML = '';
+            mobileListContainer.innerHTML = '';
+
+            transactions.sort((a, b) => new Date(b.date) - new Date(a.date)); // Sort by most recent
+            transactions.slice(0, 5).forEach(t => {
+                const item = document.createElement('div');
+                item.className = 'transaction-item';
+                item.innerHTML = `
+                    <div class="details">
+                        <div class="icon">${t.type === 'income' ? '💰' : '💳'}</div>
+                        <div class="text">
+                            <h4>${t.description}</h4>
+                            <p>${new Date(t.date).toLocaleDateString()}</p>
+                        </div>
+                    </div>
+                    <span class="transaction-amount ${t.type}">${t.type === 'income' ? '+' : '-'}$${Math.abs(t.amount).toFixed(2)}</span>
+                `;
+                listContainer.appendChild(item);
+
+                const mobileItem = document.createElement('div');
+                mobileItem.className = 'transaction-item';
+                mobileItem.style.color = '#111827';
+                mobileItem.innerHTML = item.innerHTML;
+                mobileListContainer.appendChild(mobileItem);
+            });
+        }
+
+        function renderCharts(transactions) {
+            const spending = calculateSpendingByCategory(transactions);
+            const labels = Object.keys(spending);
+            const data = Object.values(spending).map(val => Math.abs(val));
+
+            if (spendingChart) {
+                spendingChart.destroy();
+            }
+
+            spendingChart = new Chart(spendingChartCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Spending by Category',
+                        data: data,
+                        backgroundColor: [
+                            'rgba(255, 99, 132, 0.8)',
+                            'rgba(54, 162, 235, 0.8)',
+                            'rgba(255, 206, 86, 0.8)',
+                            'rgba(75, 192, 192, 0.8)',
+                            'rgba(153, 102, 255, 0.8)',
+                        ],
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: getComputedStyle(document.body).getPropertyValue('--text-color'),
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Theme Toggle ---
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            const currentTheme = document.body.classList.contains('dark-theme') ? 'dark' : 'light';
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            
+            document.body.classList.remove('dark-theme', 'light-theme');
+            document.body.classList.add(`${newTheme}-theme`);
+            
+            const data = loadData();
+            data.settings.darkMode = newTheme === 'dark';
+            saveData(data);
+            
+            renderDashboard(); // Re-render to update chart colors
+        });
+        
+        function applyInitialTheme() {
+            const data = loadData();
+            if (data.settings.darkMode) {
+                document.body.classList.add('dark-theme');
+            } else {
+                document.body.classList.add('light-theme');
+            }
+        }
+
+        // --- UI Interactions ---
+        function generateTransaction() {
+            const data = loadData();
+            const newTransaction = generateRandomTransaction();
+            data.transactions.push(newTransaction);
+            saveData(data);
+            renderDashboard();
+        }
+
+        function showNotification(title, message) {
+            const notificationContainer = document.getElementById('notification-container');
+            document.getElementById('notification-title').textContent = title;
+            document.getElementById('notification-text').textContent = message;
+            notificationContainer.classList.add('show');
+            setTimeout(() => {
+                notificationContainer.classList.remove('show');
+            }, 5000);
+        }
+
+        document.getElementById('chat-btn').addEventListener('click', () => {
+             showNotification('AI Assistant', 'This is a mockup of the live chat. A real chat requires a backend server.');
+        });
+        
+        // --- Modals ---
+        function openModal(id) {
+            document.getElementById(id).classList.add('active');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        function openSettingsModal() {
+            openModal('settings-modal');
+        }
+        
+        function openPinModal() {
+            openModal('pin-modal');
+            currentPinAttempt = '';
+            document.querySelectorAll('.pin-input input').forEach(input => input.value = '');
+        }
+
+        // --- Authentication Mockups ---
+        function simulateFingerprint() {
+            // This is a mockup. A real implementation would use WebAuthn API.
+            openPinModal();
+        }
+
+        function simulateFaceID() {
+            // This is a mockup. A real implementation would use WebAuthn API.
+            openPinModal();
+        }
+        
+        function addPinDigit(digit) {
+            if (currentPinAttempt.length < 4) {
+                currentPinAttempt += digit;
+                document.getElementById(`pin-digit-${currentPinAttempt.length}`).value = digit;
+            }
+        }
+
+        function clearPin() {
+            currentPinAttempt = '';
+            document.querySelectorAll('.pin-input input').forEach(input => input.value = '');
+        }
+        
+        function checkPin() {
+            if (currentPinAttempt === correctPin) {
+                showNotification('Success', 'PIN is correct. You are logged in.');
+                closeModal('pin-modal');
+            } else {
+                showNotification('Error', 'Incorrect PIN. Please try again.');
+                clearPin();
+            }
+        }
+
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', () => {
+            applyInitialTheme();
+            const data = loadData();
+            if (data.transactions.length === 0) {
+                // Populate with some initial mock data if none exists
+                for (let i = 0; i < 5; i++) {
+                    data.transactions.push(generateRandomTransaction());
+                }
+                data.balance = calculateBalance(data.transactions);
+                saveData(data);
+            }
+            renderDashboard();
+
+            // Event listener for the CTA button, now placed inside DOMContentLoaded
+            const ctaBtn = document.querySelector('.cta-btn');
+            if (ctaBtn) {
+                ctaBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    openModal('cta-modal');
+                });
+            }
+        });
+    </script>
+    
+</body>
+</html>
